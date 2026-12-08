@@ -1,0 +1,49 @@
+// Production config for MIK Meet (meet.mikarch.com), Cloudflare Worker `mik-meet`.
+// Deployed only by .github/workflows/deploy.yml on push to main:
+//   wrangler deploy -c wrangler.production.jsonc
+// wrangler.toml stays the upstream Punctual self-hosting template.
+//
+// Bindings mirror the live worker as read from Cloudflare on 2026-12-08.
+// No `vars` here on purpose: every plain-text var (BASE_URL, FROM_EMAIL,
+// REPLY_TO_EMAIL, EMAIL_PROVIDER, ...) and every secret is managed in the
+// Cloudflare dashboard, and `keep_vars` stops a deploy from wiping them.
+// Adding a var here would overwrite the dashboard value of the same name.
+// No __BRAND_KIT__ define: the build stays MIK (AGD is a separate deploy).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mik-meet",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-08-23",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "routes": [{ "pattern": "meet.mikarch.com", "custom_domain": true }],
+
+  "assets": { "directory": "./assets" },
+  "observability": { "enabled": true },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mik-meet",
+      "database_id": "ae827da5-e261-42f8-81fb-e50a15054448",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "7d88f80aa3a1497ea183bb74f1f7fe8a" }],
+  "r2_buckets": [{ "binding": "AVATARS", "bucket_name": "mik-meet-avatars" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "HOST_CALENDAR", "class_name": "HostCalendar" },
+      { "name": "RATE_LIMITER", "class_name": "RateLimiter" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HostCalendar", "RateLimiter"] }],
+  "analytics_engine_datasets": [{ "binding": "INSIGHTS", "dataset": "mik_meet_insights" }],
+
+  // Live worker has no queue producer or consumer; the engine falls back to
+  // inline delivery without TASKS.
+  "triggers": { "crons": ["*/5 * * * *"] }
+}
